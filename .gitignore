@@ -1,0 +1,23 @@
+# Dados do usuário (não versionar)
+data/library.json
+data/playlists.json
+data/downloads/
+data/*.tmp
+
+# Binários grandes (ffmpeg baixado em runtime)
+tools/ffmpeg/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Logs
+*.log

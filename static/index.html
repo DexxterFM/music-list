@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4ade80" />
+  <meta name="description" content="Monte listas de músicas e baixe em MP3 com a melhor correspondência automática." />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Music List" />
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/static/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/static/icons/icon-192.png" />
+  <title>Music List — Suas músicas em MP3</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="logo">🎵 <span>Music List</span></div>
+
+    <form class="search" id="searchForm" autocomplete="off">
+      <input id="searchInput" type="text"
+             placeholder='Busque por "artista música" — a IA escolhe a melhor versão' />
+      <button type="button" class="btn ghost" id="btnSearch">🔍 Buscar</button>
+      <button type="submit" class="btn primary" id="btnDownload">⬇ Baixar MP3</button>
+    </form>
+
+    <button class="btn ghost" id="btnInstall" hidden>⬇ Instalar app</button>
+
+    <button class="queue-pill" id="queuePill" type="button" title="Downloads">
+      ⬇ <span id="queueCount">0</span>
+    </button>
+  </header>
+
+  <main class="layout">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <button class="nav-item active" id="navLibrary" data-view="library">
+        📚 Biblioteca <span class="count" id="libraryCount">0</span>
+      </button>
+
+      <div class="side-title">
+        Playlists
+        <button class="mini-btn" id="btnNewPlaylist" title="Nova playlist">＋</button>
+      </div>
+      <nav id="playlistNav"></nav>
+
+      <div class="side-title">Coleções rápidas</div>
+      <div class="quick-hints">
+        Monte listas por estilo, álbum, artista ou humor — crie uma playlist e
+        baixe tudo direto para ela.
+      </div>
+    </aside>
+
+    <!-- Conteúdo -->
+    <section class="content">
+      <div class="panel" id="resultsPanel" hidden>
+        <div class="panel-head">
+          <h2>Resultados da busca</h2>
+          <span class="hint" id="resultsHint"></span>
+          <button class="mini-btn" id="btnCloseResults" title="Fechar">✕</button>
+        </div>
+        <div id="resultsList" class="list"></div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2 id="viewTitle">Biblioteca</h2>
+          <span class="hint" id="viewHint"></span>
+          <div class="head-actions">
+            <button class="btn ghost small" id="btnPlayAll">▶ Tocar tudo</button>
+            <button class="btn danger small" id="btnDeletePlaylist" hidden>🗑 Excluir playlist</button>
+          </div>
+        </div>
+        <div id="trackList" class="list"></div>
+        <div class="empty" id="emptyState">
+          <div class="empty-icon">🎧</div>
+          <p><strong>Nenhuma música aqui ainda</strong></p>
+          <p>Digite uma música no topo e clique em <em>Baixar MP3</em>.<br/>
+          Ou clique em <em>Buscar</em> para ver os resultados e escolher.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Fila de downloads -->
+    <aside class="queue-panel" id="queuePanel">
+      <div class="panel-head">
+        <h3>⬇ Downloads</h3>
+        <button class="mini-btn" id="btnCloseQueue">✕</button>
+      </div>
+      <div id="queueList" class="list">
+        <div class="empty small">Nada na fila.</div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Player -->
+  <footer class="player" id="player">
+    <div class="now-playing">
+      <img id="npThumb" alt="" onerror="this.style.visibility='hidden'" />
+      <div class="np-meta">
+        <div class="np-title" id="npTitle">Nada tocando</div>
+        <div class="np-artist" id="npArtist">Escolha uma música</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div class="buttons">
+        <button id="btnPrev" title="Anterior">⏮</button>
+        <button id="btnPlay" class="main-btn" title="Tocar/Pausar">▶</button>
+        <button id="btnNext" title="Próxima">⏭</button>
+      </div>
+      <div class="timeline">
+        <span id="curTime">0:00</span>
+        <input type="range" id="seek" min="0" max="1000" value="0" />
+        <span id="durTime">0:00</span>
+      </div>
+    </div>
+
+    <div class="extras">
+      <div class="volume">
+        🔊 <input type="range" id="volume" min="0" max="100" value="85" />
+      </div>
+      <div class="repeat-label" id="repeatLabel">🔁 Desligado</div>
+    </div>
+  </footer>
+
+  <div id="toasts"></div>
+  <audio id="audio" preload="auto"></audio>
+  <script src="/static/app.js"></script>
+</body>
+</html>
