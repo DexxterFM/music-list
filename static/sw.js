@@ -1,5 +1,5 @@
 /* Music List — Service Worker (PWA) */
-const CACHE_NAME = "music-list-v1";
+const CACHE_NAME = "music-list-v5";
 const SHELL = [
   "/",
   "/static/styles.css",

@@ -1,6 +1,7 @@
 # Dados do usuário (não versionar)
 data/library.json
 data/playlists.json
+data/profile.json
 data/downloads/
 data/*.tmp
 
@@ -21,3 +22,11 @@ desktop.ini
 
 # Logs
 *.log
+
+# Build Windows
+build/
+dist/
+build_*/
+release_*/
+*.spec
+*_error.log

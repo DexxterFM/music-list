@@ -9,7 +9,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+PROJECT_ROOT = Path(__import__("os").environ.get("MUSIC_LIST_ROOT", Path(__file__).resolve().parent.parent))
+DATA_DIR = PROJECT_ROOT / "data"
 DOWNLOADS_DIR = DATA_DIR / "downloads"
 
 
@@ -85,6 +86,42 @@ class JsonStore:
             return result
 
 
+class JsonObjectStore:
+    """Store thread-safe para um único objeto JSON persistente."""
+
+    def __init__(self, path: Path, default: dict[str, Any]) -> None:
+        self.path = path
+        self._lock = threading.RLock()
+        self._default = dict(default)
+        self._data: dict[str, Any] = {}
+        self._load()
+
+    def _load(self) -> None:
+        if self.path.exists():
+            try:
+                value = json.loads(self.path.read_text(encoding="utf-8"))
+                self._data = value if isinstance(value, dict) else {}
+            except (json.JSONDecodeError, OSError):
+                self._data = {}
+        self._data = {**self._default, **self._data}
+
+    def _save(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(self._data, ensure_ascii=False, indent=2), encoding="utf-8")
+        tmp.replace(self.path)
+
+    def get(self) -> dict[str, Any]:
+        with self._lock:
+            return dict(self._data)
+
+    def update(self, fields: dict[str, Any]) -> dict[str, Any]:
+        with self._lock:
+            self._data.update(fields)
+            self._save()
+            return dict(self._data)
+
+
 def new_id() -> str:
     return uuid.uuid4().hex[:12]
 
@@ -96,4 +133,5 @@ def now() -> float:
 # Instâncias globais
 library = JsonStore(DATA_DIR / "library.json")
 playlists = JsonStore(DATA_DIR / "playlists.json")
+profile = JsonObjectStore(DATA_DIR / "profile.json", {"display_name": ""})
 DOWNLOADS_DIR.mkdir(parents=True, exist_ok=True)

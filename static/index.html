@@ -20,10 +20,12 @@
 
     <form class="search" id="searchForm" autocomplete="off">
       <input id="searchInput" type="text"
-             placeholder='Busque por "artista música" — a IA escolhe a melhor versão' />
+             placeholder='Busque por "artista música" — Enter pesquisa resultados' />
       <button type="button" class="btn ghost" id="btnSearch">🔍 Buscar</button>
-      <button type="submit" class="btn primary" id="btnDownload">⬇ Baixar MP3</button>
+      <button type="button" class="btn primary" id="btnDownload">⬇ Baixar MP3</button>
     </form>
+
+    <button class="btn ghost profile-button" id="btnProfile" type="button">◉ <span id="profileLabel">Perfil</span></button>
 
     <button class="btn ghost" id="btnInstall" hidden>⬇ Instalar app</button>
 
@@ -69,6 +71,8 @@
           <span class="hint" id="viewHint"></span>
           <div class="head-actions">
             <button class="btn ghost small" id="btnPlayAll">▶ Tocar tudo</button>
+            <button class="btn ghost small" id="btnExport">💾 Exportar</button>
+            <button class="btn ghost small" id="btnRenamePlaylist" hidden>✎ Renomear</button>
             <button class="btn danger small" id="btnDeletePlaylist" hidden>🗑 Excluir playlist</button>
           </div>
         </div>
@@ -126,6 +130,41 @@
   </footer>
 
   <div id="toasts"></div>
+  <dialog id="playlistDialog" class="playlist-dialog">
+    <form method="dialog" id="playlistForm">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">Sua coleção</p>
+          <h2 id="playlistDialogTitle">Nova playlist</h2>
+        </div>
+        <button class="mini-btn" value="cancel" type="submit" aria-label="Fechar">✕</button>
+      </div>
+      <label for="playlistName">Nome</label>
+      <input id="playlistName" name="name" maxlength="80" autocomplete="off" required />
+      <div class="dialog-actions">
+        <button class="btn ghost" value="cancel" type="submit">Cancelar</button>
+        <button class="btn primary" value="default" type="submit">Salvar</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="profileDialog" class="playlist-dialog">
+    <form method="dialog" id="profileForm">
+      <div class="dialog-head">
+        <div>
+          <p class="eyebrow">Preferências locais</p>
+          <h2>Seu perfil</h2>
+        </div>
+        <button class="mini-btn" value="cancel" type="submit" aria-label="Fechar">✕</button>
+      </div>
+      <label for="displayName">Como você quer ser chamado?</label>
+      <input id="displayName" name="display_name" maxlength="80" autocomplete="name" placeholder="Seu nome" />
+      <p class="dialog-note">Esse nome fica salvo neste computador em <code>data/profile.json</code>.</p>
+      <div class="dialog-actions">
+        <button class="btn ghost" type="button" id="btnProfileCancel">Cancelar</button>
+        <button class="btn primary" type="button" id="btnProfileSave">Salvar perfil</button>
+      </div>
+    </form>
+  </dialog>
   <audio id="audio" preload="auto"></audio>
   <script src="/static/app.js"></script>
 </body>

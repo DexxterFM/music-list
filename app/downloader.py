@@ -16,16 +16,22 @@ import yt_dlp
 from . import smart_search
 from .store import DOWNLOADS_DIR, library, new_id, now
 
-FFMPEG_DIR = Path(__file__).resolve().parent.parent / "tools" / "ffmpeg"
+FFMPEG_DIR = Path(__import__("os").environ.get("MUSIC_LIST_ROOT", Path(__file__).resolve().parent.parent)) / "tools" / "ffmpeg"
 BITRATE = "320"  # kbps
 
-_INVALID_FS = re.compile(r'[<>:"/\\|?*\x00-\x1f]')
+_INVALID_FS = re.compile(r'[^\w\s.()\[\]-]', re.UNICODE)
+_RESERVED = {"CON", "PRN", "AUX", "NUL"} | {f"COM{i}" for i in range(1, 10)} | {f"LPT{i}" for i in range(1, 10)}
 
 
 def _safe_filename(name: str) -> str:
-    name = _INVALID_FS.sub("", name).strip(" .")
-    name = re.sub(r"\s+", " ", name)
-    return name[:120] or "musica"
+    name = _INVALID_FS.sub("", name or "")
+    name = re.sub(r"\s+", " ", name).strip(" .")
+    stem = (name.rsplit(".", 1)[0] if "." in name else name).upper()
+    if stem in _RESERVED:
+        name = "_" + name
+    if len(name) > 80:
+        name = name[:80].rstrip(" .")
+    return name or "musica"
 
 
 def _unique_path(title: str, video_id: str) -> Path:
@@ -186,13 +192,21 @@ class DownloadQueue:
             filepath = candidates[0]
         filepath = Path(filepath)
 
-        # 4) Renomear para nome legível
+        # 4) Renomear para nome legível (com fallback seguro)
         title = info.get("title") or filepath.stem
-        final_path = _unique_path(title, video_id)
-        if Path(filepath) != final_path:
-            if final_path.exists():
-                final_path.unlink()
-            filepath.replace(final_path)
+        try:
+            final_path = _unique_path(title, video_id)
+            if Path(filepath) != final_path:
+                if final_path.exists():
+                    try:
+                        final_path.unlink()
+                    except OSError:
+                        final_path = filepath  # mantém o nome do id
+                if Path(filepath) != final_path:
+                    filepath.replace(final_path)
+        except (OSError, ValueError):
+            # Nome inválido no Windows: mantém o nome baseado no id do vídeo
+            final_path = filepath
 
         # 5) Registrar na biblioteca
         track = {

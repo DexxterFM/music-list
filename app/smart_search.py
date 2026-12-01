@@ -8,7 +8,7 @@ from typing import Any
 
 import yt_dlp
 
-SEARCH_LIMIT = 10
+SEARCH_LIMIT = 50
 
 # Marcadores que indicam versões indesejadas de uma música
 _NEGATIVE_PATTERNS = re.compile(

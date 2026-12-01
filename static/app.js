@@ -7,6 +7,7 @@ const state = {
   view: "library",          // "library" | id de playlist
   playlists: [],
   library: [],
+  profile: { display_name: "" },
   results: [],
   jobs: [],
   knownDone: new Set(),
@@ -62,11 +63,23 @@ function thumbFor(id) {
 /* ---------------- Carregamento ---------------- */
 
 async function loadAll() {
-  const [lib, pls] = await Promise.all([api("/api/library"), api("/api/playlists")]);
+  const [lib, pls, profile] = await Promise.all([
+    api("/api/library"),
+    api("/api/playlists"),
+    api("/api/profile"),
+  ]);
   state.library = lib.tracks;
   state.playlists = pls.playlists;
+  state.profile = profile;
   renderNav();
   renderView();
+  renderProfile();
+}
+
+function renderProfile() {
+  const name = state.profile.display_name?.trim();
+  $("#profileLabel").textContent = name || "Perfil";
+  $("#displayName").value = name || "";
 }
 
 /* ---------------- Navegação / sidebar ---------------- */
@@ -85,13 +98,13 @@ function renderNav() {
     const btn = document.createElement("button");
     btn.className = "nav-item" + (state.view === pl.id ? " active" : "");
     btn.innerHTML = `🎵 <span style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escapeHtml(pl.name)}</span><span class="count">${pl.tracks.length}</span>`;
-    btn.onclick = () => { state.view = pl.id; renderNav(); renderView(); };
+    btn.onclick = () => { state.view = pl.id; $("#resultsPanel").hidden = true; renderNav(); renderView(); };
     nav.appendChild(btn);
   }
 }
 
 function escapeHtml(text) {
-  const map = { "&": "&", "<": "<", ">": ">", '"': '"', "'": "'" };
+  const map = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#039;" };
   return String(text).replace(/[&<>"']/g, (c) => map[c]);
 }
 
@@ -114,6 +127,7 @@ function renderView() {
     ? `${viewTracks().length} música(s) • clique para tocar`
     : `${state.library.length} música(s) baixada(s)`;
   $("#btnDeletePlaylist").hidden = !pl;
+  $("#btnRenamePlaylist").hidden = !pl;
 
   const tracks = viewTracks();
   $("#emptyState").style.display = tracks.length ? "none" : "block";
@@ -214,7 +228,7 @@ async function doSearch() {
   if (!q) { toast("Digite algo para buscar", true); return; }
   $("#btnSearch").disabled = true;
   try {
-    const data = await api(`/api/search?q=${encodeURIComponent(q)}`);
+    const data = await api(`/api/search?q=${encodeURIComponent(q)}&limit=50`);
     state.results = data.results;
     renderResults(q);
   } catch (err) {
@@ -286,6 +300,20 @@ async function quickDownload() {
   $("#searchInput").value = "";
 }
 
+async function saveProfile() {
+  const dialog = $("#profileDialog");
+  const displayName = $("#displayName").value.trim();
+  try {
+    state.profile = await api("/api/profile", {
+      method: "PUT",
+      body: JSON.stringify({ display_name: displayName }),
+    });
+    renderProfile();
+    dialog.close();
+    toast("Perfil salvo neste computador ✓");
+  } catch (err) { toast(err.message, true); }
+}
+
 async function pollQueue() {
   try {
     const data = await api("/api/queue");
@@ -354,15 +382,31 @@ function showQueue(visible) {
 
 /* ---------------- Playlists ---------------- */
 
-async function createPlaylist() {
-  const name = prompt("Nome da nova playlist:");
-  if (!name || !name.trim()) return;
+async function savePlaylist() {
+  const dialog = $("#playlistDialog");
+  const name = $("#playlistName").value.trim();
+  if (!name) return;
+  const pl = currentPlaylist();
   try {
-    const pl = await api("/api/playlists", { method: "POST", body: JSON.stringify({ name: name.trim() }) });
-    state.view = pl.id;
+    if (pl) {
+      await api(`/api/playlists/${pl.id}`, { method: "PUT", body: JSON.stringify({ name }) });
+      toast("Playlist renomeada ✓");
+    } else {
+      const created = await api("/api/playlists", { method: "POST", body: JSON.stringify({ name }) });
+      state.view = created.id;
+      toast(`Playlist "${created.name}" criada ✓`);
+    }
+    dialog.close();
     await loadAll();
-    toast(`Playlist "${pl.name}" criada ✓`);
   } catch (err) { toast(err.message, true); }
+}
+
+function openPlaylistDialog(rename = false) {
+  const pl = currentPlaylist();
+  $("#playlistDialogTitle").textContent = rename ? "Renomear playlist" : "Nova playlist";
+  $("#playlistName").value = rename && pl ? pl.name : "";
+  $("#playlistDialog").showModal();
+  $("#playlistName").focus();
 }
 
 async function deletePlaylist() {
@@ -396,6 +440,7 @@ function loadTrack(t) {
   img.src = thumbFor(t.id);
   $("#btnPlay").textContent = "⏸";
   renderView();
+  updateMediaSession(t);
 }
 
 function togglePlay() {
@@ -429,15 +474,125 @@ function playPrev() {
   loadTrack(player.list[i]);
 }
 
+/* ---------------- Media Session (Bluetooth / teclas de mídia) ---------------- */
+
+function updateMediaSession(t) {
+  if (!("mediaSession" in navigator)) return;
+  try {
+    navigator.mediaSession.metadata = new MediaMetadata({
+      title: t.title || "Music List",
+      artist: t.uploader || "",
+      album: "Music List",
+      artwork: [
+        { src: thumbFor(t.id), sizes: "96x96", type: "image/jpeg" },
+        { src: thumbFor(t.id), sizes: "256x256", type: "image/jpeg" },
+        { src: thumbFor(t.id), sizes: "512x512", type: "image/jpeg" },
+      ],
+    });
+  } catch (_) { /* ignora */ }
+
+  try {
+    navigator.mediaSession.setActionHandler("play", () => { audio.play(); $("#btnPlay").textContent = "⏸"; });
+    navigator.mediaSession.setActionHandler("pause", () => { audio.pause(); $("#btnPlay").textContent = "▶"; });
+    navigator.mediaSession.setActionHandler("previoustrack", () => playPrev());
+    navigator.mediaSession.setActionHandler("nexttrack", () => playNext());
+    navigator.mediaSession.setActionHandler("seekto", (details) => {
+      if (details.seekTime != null && audio.duration) {
+        audio.currentTime = details.seekTime;
+      }
+      if (details.fastSeek && "fastSeek" in audio) audio.fastSeek(details.seekTime);
+    });
+    navigator.mediaSession.setActionHandler("seekbackward", (details) => {
+      audio.currentTime = Math.max(0, audio.currentTime - (details.seekOffset || 10));
+    });
+    navigator.mediaSession.setActionHandler("seekforward", (details) => {
+      audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + (details.seekOffset || 10));
+    });
+    navigator.mediaSession.setActionHandler("stop", () => { audio.pause(); audio.currentTime = 0; $("#btnPlay").textContent = "▶"; });
+  } catch (_) { /* ignora */ }
+}
+
+function syncMediaSessionState() {
+  if (!("mediaSession" in navigator)) return;
+  navigator.mediaSession.playbackState = audio.paused ? "paused" : "playing";
+  if (audio.duration && !isNaN(audio.duration)) {
+    try {
+      navigator.mediaSession.setPositionState({
+        duration: audio.duration,
+        playbackRate: audio.playbackRate,
+        position: audio.currentTime,
+      });
+    } catch (_) { /* ignora */ }
+  }
+}
+
+/* ---------------- Exportação para pendrive ---------------- */
+
+async function exportCurrentView() {
+  const tracks = viewTracks();
+  if (!tracks.length) { toast("Nada para exportar", true); return; }
+
+  // Tenta escrever direto numa pasta escolhida (File System Access API)
+  if (window.showDirectoryPicker) {
+    try {
+      const dir = await window.showDirectoryPicker({ mode: "readwrite" });
+      toast("Copiando " + tracks.length + " arquivo(s)…");
+      let done = 0;
+      for (const t of tracks) {
+        const resp = await fetch(t.url);
+        if (!resp.ok) { toast("Falha ao baixar " + t.title, true); continue; }
+        const blob = await resp.blob();
+        const handle = await dir.getFileHandle(t.filename, { create: true });
+        const writable = await handle.createWritable();
+        await writable.write(blob);
+        await writable.close();
+        done++;
+      }
+      toast(done + " música(s) exportada(s) para a pasta escolhida ✓");
+      return;
+    } catch (err) {
+      if (err && err.name === "AbortError") { toast("Exportação cancelada"); return; }
+      toast("Não foi possível acessar a pasta: " + (err.message || err), true);
+    }
+  } else {
+    toast("Seu navegador não suporta escolher pasta. Baixando os arquivos…", true);
+  }
+
+  // Fallback: baixa cada MP3 individualmente (sem compactação)
+  toast("Baixando " + tracks.length + " arquivo(s)…");
+  for (const t of tracks) {
+    const a = document.createElement("a");
+    a.href = t.url;
+    a.download = t.filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    await new Promise((res) => setTimeout(res, 300));
+  }
+  toast(tracks.length + " arquivo(s) enviados para download ✓");
+}
+
 /* ---------------- Eventos ---------------- */
 
-$("#searchForm").addEventListener("submit", (e) => { e.preventDefault(); quickDownload(); });
+$("#searchForm").addEventListener("submit", (e) => { e.preventDefault(); doSearch(); });
 $("#btnSearch").addEventListener("click", doSearch);
+$("#btnDownload").addEventListener("click", quickDownload);
 $("#btnCloseResults").addEventListener("click", () => { $("#resultsPanel").hidden = true; });
-$("#navLibrary").addEventListener("click", () => { state.view = "library"; renderNav(); renderView(); });
-$("#btnNewPlaylist").addEventListener("click", createPlaylist);
+$("#navLibrary").addEventListener("click", () => { state.view = "library"; $("#resultsPanel").hidden = true; renderNav(); renderView(); });
+$("#btnNewPlaylist").addEventListener("click", () => openPlaylistDialog(false));
+$("#btnRenamePlaylist").addEventListener("click", () => openPlaylistDialog(true));
 $("#btnDeletePlaylist").addEventListener("click", deletePlaylist);
+$("#playlistForm").addEventListener("submit", (e) => {
+  if (e.submitter?.value === "default") {
+    e.preventDefault();
+    savePlaylist();
+  }
+});
+$("#btnProfile").addEventListener("click", () => $("#profileDialog").showModal());
+$("#btnProfileSave").addEventListener("click", saveProfile);
+$("#btnProfileCancel").addEventListener("click", () => $("#profileDialog").close());
 $("#btnPlayAll").addEventListener("click", () => playFromList(viewTracks(), 0));
+$("#btnExport").addEventListener("click", exportCurrentView);
 $("#btnPlay").addEventListener("click", togglePlay);
 $("#btnNext").addEventListener("click", () => playNext());
 $("#btnPrev").addEventListener("click", playPrev);
@@ -455,10 +610,11 @@ audio.addEventListener("timeupdate", () => {
   $("#curTime").textContent = fmtDuration(audio.currentTime);
   $("#durTime").textContent = fmtDuration(d);
   if (d) $("#seek").value = (audio.currentTime / d) * 1000;
+  syncMediaSessionState();
 });
 audio.addEventListener("ended", () => playNext(true));
-audio.addEventListener("play", () => { $("#btnPlay").textContent = "⏸"; });
-audio.addEventListener("pause", () => { $("#btnPlay").textContent = "▶"; });
+audio.addEventListener("play", () => { $("#btnPlay").textContent = "⏸"; syncMediaSessionState(); });
+audio.addEventListener("pause", () => { $("#btnPlay").textContent = "▶"; syncMediaSessionState(); });
 
 $("#repeatLabel").addEventListener("click", () => {
   state.repeat = (state.repeat + 1) % 3;

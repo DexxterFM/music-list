@@ -13,5 +13,5 @@ if (-not (Test-Path ".\tools\ffmpeg\ffmpeg.exe")) {
     Copy-Item "$bin\ffmpeg.exe", "$bin\ffprobe.exe" -Destination ".\tools\ffmpeg\" -Force
 }
 
-Write-Host "Music List rodando em http://127.0.0.1:8890" -ForegroundColor Green
-python -m uvicorn app.main:app --host 127.0.0.1 --port 8890
+Write-Host "Music List rodando em janela nativa" -ForegroundColor Green
+python desktop.py
